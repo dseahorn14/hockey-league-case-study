@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A database-driven web application that brings recreational hockey scheduling, attendance, substitute coordination, standings, and player statistics into one system. I designed and tested the data model, built the application with AI-assisted development, and analyzed substitute demand to explore how game times relate to roster shortages.">
+  <title>Hockey League Management System</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#overview">Skip to content</a>
+  <header class="site-header">
+    <div class="layout header-inner">
+      <span class="site-label">IS 302 <span>Case study</span></span>
+      <button class="button print-button" id="print" type="button" hidden>Print / Save as PDF</button>
+    </div>
+  </header>
+  <main>
+    <section id="overview" class="hero" aria-labelledby="project-title">
+      <div class="layout hero-inner">
+        <h1 id="project-title">Hockey League<br class="title-break"> Management System</h1>
+        <div class="hero-grid">
+          <div class="hero-summary">
+            <h2>Overview</h2>
+            <p>A database-driven web application that brings recreational hockey
+scheduling, attendance, substitute coordination, standings, and player
+statistics into one system. I designed and tested the data model, built
+the application with AI-assisted development, and analyzed substitute
+demand to explore how game times relate to roster shortages.</p>
+            <div class="actions">
+              <a class="button primary" href="https://dseahorn14.github.io/hockey-league-manager/">Live application</a>
+              <a class="button" href="https://github.com/dseahorn14/hockey-league-manager">Application source code</a>
+            </div>
+          </div>
+          <dl class="project-details">
+            <dt>Role</dt>
+            <dd>Database designer, application developer, and
+data analyst.</dd>
+            <dt>Tools</dt>
+            <dd>PostgreSQL, Supabase (database, authentication, and API),
+React, Vite, JavaScript, HTML/CSS, GitHub Pages, draw.io, ChatGPT and
+Codex, Python, pandas, statsmodels, and Matplotlib</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+    <div class="layout study">
+      <aside class="contents">
+        <nav aria-label="Case study sections">
+          <a href="#overview">Overview</a>
+          <a href="#the-problem">The Problem</a>
+          <a href="#analysis-and-design">Analysis and Design</a>
+          <a href="#the-solution">The Solution</a>
+          <a href="#insights">Insights</a>
+          <a href="#reflection">Reflection</a>
+        </nav>
+      </aside>
+      <article class="chapters" aria-label="Case study">
+      <section class="chapter" id="the-problem" aria-labelledby="the-problem-title">
+        <h2 id="the-problem-title">The Problem</h2>
+<p>In my recreational hockey league, teams rely on players to
+communicate whether they can attend. When a player cannot make a game,
+the captain needs a suitable substitute. A separate free agent group and
+manual communication through a commissioner adds unnecessary steps: a
+need must be posted, relayed, claimed, and confirmed. This leads to
+miscommunication and even more game issues. Meanwhile, game results and
+statistics are often tracked on a different platform. I wanted to create
+one place where the league could answer three operational questions: Who
+is playing? Which roster spots still need coverage? How is each team and
+player performing? The goal was to consolidate these responsibilities
+into a single application supported by a centralized relational
+database.</p>
+<table>
+<thead><tr>
+<th scope="col"><strong>User</strong></th>
+<th scope="col"><strong>Need</strong></th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row">Rostered player</th>
+<td>See the schedule, respond In or Out, track team results and
+statistics.</td>
+</tr>
+<tr>
+<th scope="row">Team captain</th>
+<td>Monitor attendance, approve team substitute requests, and record
+authorized game statistics.</td>
+</tr>
+<tr>
+<th scope="row">Free agent</th>
+<td>Register for a season, find eligible openings, claim a game and
+manage assignments.</td>
+</tr>
+<tr>
+<th scope="row">Commissioner</th>
+<td>Manage players, teams, seasons, rosters and games; review approvals
+and monitor league-wide reports.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="design-goals">Design
+Goals</h3>
+<ul>
+<li><p>Reduce coordination work by turning eligible absences into
+substitute requests and giving players a shared view of their
+status.</p></li>
+<li><p>Preserve season and career history rather than overwrite old
+rosters or results.</p></li>
+<li><p>Use the database, not only the interface, to enforce eligibility,
+scheduling and authorization.</p></li>
+</ul>
+      </section>
+      <section class="chapter" id="analysis-and-design" aria-labelledby="analysis-and-design-title">
+        <h2 id="analysis-and-design-title">Analysis and Design</h2>
+<h3 id="domain-description">Domain
+Description</h3>
+<p>The Recreational Hockey League Management System is designed to
+centralize the management of a recreational ice hockey league, including
+team rosters, game scheduling, player availability, substitute
+assignments, and player and team statistics. Currently, these processes
+are managed through separate applications and manual communication
+between the league commissioner, team captains, and players. This system
+aims to improve efficiency by integrating these processes into a single
+database.</p>
+<p>The league operates three seasons per calendar year: Spring, Summer,
+and Fall. Each season typically consists of ten teams, with each team
+consisting of up to fifteen skaters and one goalie. Teams can continue
+participating across multiple seasons, while their rosters and captains
+may change between seasons. Each team has one designated captain per
+season, and a player may officially belong to only one team during a
+given season.</p>
+<p>Games are scheduled at a single facility containing two ice rinks,
+North and South. Each game belongs to a specific season, takes place on
+one rink, and consists of a home team and an away team. The system
+records game dates and times, game types, game statuses, and final
+scores. Game results are used to calculate league standings and
+determine playoff matchups.</p>
+<p>Before each game, rostered players indicate their availability. When
+a player is unavailable, a substitute request may be generated and
+approved by the team captain. Players who are not rostered on a team may
+register as free agents for a particular season, subject to approval by
+the league commissioner. Approved free agents receive priority when
+filling substitute requests, although rostered players from other teams
+may also substitute if they do not have a conflicting game. Each
+substitute request may be filled by a maximum of one player at a
+time.</p>
+<p>The system also records individual player participation in games,
+including the team represented, position played, substitute status,
+goals, assists, penalty minutes, saves, and shots against. This
+information allows the league to calculate individual season and career
+statistics, goalie save percentages, team performance, and league
+standings.</p>
+<p>The primary objective of this database is to reduce the
+administrative workload of the league commissioner and team captains,
+simplify the substitute recruitment process, maintain accurate
+historical records, and provide a centralized source of information for
+league participants.</p>
+<p>The scope of this system does not include player payments, draft
+management, referee scheduling, game rescheduling, forfeitures, or
+event-by-event game tracking. Payments and drafts are handled separately
+by the league, and referee scheduling is not directly related to player
+and team management. Game rescheduling and forfeitures were excluded
+because they are not a regular part of the league's operations. I also
+chose to record overall game statistics rather than individual game
+events because this provides enough information for the league's
+reporting needs. By excluding these features, I was able to focus on the
+areas where I felt the system could provide the most value.</p>
+<h3 id="domain-class-diagram">Domain Class
+Diagram</h3>
+<figure><a class="figure-link" href="assets/design/domain-class-diagram.png" aria-label="Enlarge Domain Class Diagram showing league entities and relationships"><img src="assets/design/domain-class-diagram.png" alt="Domain Class Diagram showing league entities and relationships"></a></figure>
+<p>The implementation adds a user_account table to connect authenticated
+users with league identities and commissioner privileges; it is an
+application-security concern rather than a core hockey-domain
+entity.</p>
+<h3 id="key-design-decisions">Key Design
+Decisions</h3>
+<p>One of the main design decisions I made was separating Team from
+TeamSeason. This allows teams to continue across multiple seasons while
+maintaining historical records of their rosters, captains, and
+performance. I also connected substitute requests to player availability
+so that each request is associated with a specific player's absence.
+GameParticipation was created to record individual statistics for both
+rostered players and substitutes. These decisions help maintain accurate
+historical information while reducing duplicate data.</p>
+      </section>
+      <section class="chapter" id="the-solution" aria-labelledby="the-solution-title">
+        <h2 id="the-solution-title">The Solution</h2>
+<h3 id="database-implementation">Database
+Implementation</h3>
+<p>I implemented the model in PostgreSQL hosted in Supabase. Primary and
+foreign keys connect records, constraints and triggers enforce business
+rules, and indexes support frequently filtered fields. I used sample
+random data to help model the application and to show a working idea for
+the commissioner of the league.</p>
+<table>
+<thead><tr>
+<th scope="col"><strong>Tables</strong></th>
+<th scope="col"><strong>Purpose and relationships</strong></th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row">season, team, team_season</th>
+<td>9 seasons, 30 team identities, 90 team-season entries; preserve
+seasonal participation and captains.</td>
+</tr>
+<tr>
+<th scope="row">player, team_membership, free_agent_registration</th>
+<td>400 players, 1,440 memberships, 199 registrations; roster and
+free-agent eligibility.</td>
+</tr>
+<tr>
+<th scope="row">rink, game</th>
+<td>2 rinks, 445 games; schedule, opponents, status and final
+scores.</td>
+</tr>
+<tr>
+<th scope="row">player_availability, substitute_request</th>
+<td>14,240 availability responses and 1,636 requests; track attendance
+and replacement workflow.</td>
+</tr>
+<tr>
+<th scope="row">game_participation</th>
+<td>13,090 player-game records; scoring, penalties, goalie saves, shots
+and substitute appearances.</td>
+</tr>
+<tr>
+<th scope="row">user_account</th>
+<td>5 account mappings; links authenticated identity to appropriate
+permissions.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="reporting-views">Reporting
+Views</h3>
+<p>I created reporting views to join and summarize information from
+related tables. Instead of calculating each statistic in the frontend or
+storing duplicate totals, the application queries these database
+views.</p>
+<table>
+<thead><tr>
+<th scope="col"><strong>View</strong></th>
+<th scope="col"><strong>What it provides</strong></th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row">game_details</th>
+<td>Game schedule, team names, rink, scores, attendance and substitute
+summaries.</td>
+</tr>
+<tr>
+<th scope="row">season_standings</th>
+<td>Regular-season rankings, wins, losses, ties, points and goal
+differential.</td>
+</tr>
+<tr>
+<th scope="row">player_season_statistics / player_career_statistics</th>
+<td>Individual skater and goalie statistics by season or over a
+career.</td>
+</tr>
+<tr>
+<th scope="row">team_season_statistics</th>
+<td>Team results, scoring, save percentages and substitute
+appearances.</td>
+</tr>
+<tr>
+<th scope="row">substitute_request_details</th>
+<td>Request status, eligibility-related information, and game
+details.</td>
+</tr>
+<tr>
+<th scope="row">game_score_validation</th>
+<td>Compares recorded game scores with player goal totals.</td>
+</tr>
+<tr>
+<th scope="row">substitute_demand_analysis</th>
+<td>One record per completed game, combining schedule, attendance and
+substitute demand.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="application-walkthrough">Application
+Walkthrough</h3>
+<p>The React application uses Supabase for authentication and data
+access and is deployed through GitHub Pages. Users sign in with a league
+account, and the interface displays pages and actions appropriate to
+their role. It supports both light and dark modes.</p>
+<table>
+<thead><tr>
+<th scope="col"><strong>Page or feature</strong></th>
+<th scope="col"><strong>Purpose</strong></th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row">Home</th>
+<td>Personalized navigation, upcoming games, team ranking, and relevant
+league information.</td>
+</tr>
+<tr>
+<th scope="row">Schedule</th>
+<td>Upcoming and completed games, scores, filters, and game
+details.</td>
+</tr>
+<tr>
+<th scope="row">Standings</th>
+<td>Official regular-season team rankings, with a season filter.</td>
+</tr>
+<tr>
+<th scope="row">Statistics</th>
+<td>Searchable player and team statistics, including season and career
+views.</td>
+</tr>
+<tr>
+<th scope="row">My Team</th>
+<td>Team roster, standings, schedule and attendance management.</td>
+</tr>
+<tr>
+<th scope="row">Substitute Hub</th>
+<td>Register as a free agent, find eligible openings, and manage
+assignments.</td>
+</tr>
+<tr>
+<th scope="row">My Profile</th>
+<td>Displays the signed-in user’s account and player information.</td>
+</tr>
+<tr>
+<th scope="row">Captain Dashboard</th>
+<td>Manage team attendance, substitute approvals, and authorized game
+statistics.</td>
+</tr>
+<tr>
+<th scope="row">Commissioner Dashboard</th>
+<td>Administrative oversight of the league and its reporting.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="personalized-home-screen">Personalized Home
+Screen</h3>
+<p>All authorized users have a personalized home screen that displays
+information relevant to their role. A rostered player sees their team,
+current standing, next game, and attendance response. Captains see
+team-related information, free agents see available openings and
+confirmed assignments, and commissioners see the overall league activity
+and approaching games.</p>
+<figure><a class="figure-link" href="assets/application/personalized-home.png" aria-label="Enlarge Personalized Home Screen"><img src="assets/application/personalized-home.png" alt="Personalized Home Screen"></a></figure>
+<h3 id="league-schedule-and-player-experience">League Schedule and
+Player Experience</h3>
+<p>The Schedule page makes league games available in chronological
+order. Users select the season and filter by team, rink, status, and
+game type. Completed games display final scores, with separate skater
+and goalie box-score details when available. Past seasons can be browsed
+without changing historical records.</p>
+<figure><a class="figure-link" href="assets/application/schedule.jpg" aria-label="Enlarge League Schedule"><img src="assets/application/schedule.jpg" alt="League Schedule"></a></figure>
+<h3 id="standings">Standings</h3>
+<p>Standings ranks teams in the selected season based on completed
+regular-season games. Wins earn two points, ties earn one, and the
+official ranking applies league tiebreakers. Postseason results are
+excluded from regular-season standings. The signed-in player’s team is
+highlighted where applicable.</p>
+<figure><a class="figure-link" href="assets/application/standings.png" aria-label="Enlarge Season Standings"><img src="assets/application/standings.png" alt="Season Standings"></a></figure>
+<h3 id="my-team-and-attendance">My Team and
+Attendance</h3>
+<p>My Team allows a rostered player to view the selected season’s
+roster, team record, captain, and games. Players can mark themselves In
+or Out for an upcoming game. Availability is separated into confirmed
+attendance, absences, and players who have not responded. Confirmed
+substitutes are included where the user is authorized to see them.</p>
+<figure><a class="figure-link" href="assets/application/my-team.jpg" aria-label="Enlarge My Team overview"><img src="assets/application/my-team.jpg" alt="My Team overview"></a></figure>
+<figure><a class="figure-link" href="assets/application/attendance.jpg" aria-label="Enlarge Game attendance details"><img src="assets/application/attendance.jpg" alt="Game attendance details"></a></figure>
+<h3 id="statistics">Statistics</h3>
+<p>The Statistics page gives league participants searchable, sortable
+reports for skaters, goalies and teams. Players can examine season
+results or career totals. Skater statistics include goals, assists,
+points, penalties and games played; goalie statistics include saves,
+shots against and save percentage.</p>
+<figure><a class="figure-link" href="assets/application/statistics.jpg" aria-label="Enlarge Player statistics"><img src="assets/application/statistics.jpg" alt="Player statistics"></a></figure>
+<h3 id="substitute-hub">Substitute Hub</h3>
+<p>The Substitute Hub brings substitute requests into one place.
+Openings are grouped by game date and filtered by position, team and
+rink. The application shows the requesting team, opponent, priority
+window and eligibility before a player claims an opening. Players may
+also review or cancel their own confirmed assignments.</p>
+<figure><a class="figure-link" href="assets/application/substitute-openings.jpg" aria-label="Enlarge Substitute Hub openings"><img src="assets/application/substitute-openings.jpg" alt="Substitute Hub openings"></a></figure>
+<figure><a class="figure-link" href="assets/application/substitute-assignments.jpg" aria-label="Enlarge Substitute Hub assignments"><img src="assets/application/substitute-assignments.jpg" alt="Substitute Hub assignments"></a></figure>
+<h3 id="captain-dashboard">Captain Dashboard</h3>
+<p>Captains use their dashboard to monitor attendance, identify requests
+requiring approval, track open and filled requests, and review completed
+games. They can authorize requests for their own team and record
+permitted game statistics. The database checks the captain’s team
+membership before allowing these actions.</p>
+<figure><a class="figure-link" href="assets/application/captain-dashboard.jpg" aria-label="Enlarge Captain Dashboard"><img src="assets/application/captain-dashboard.jpg" alt="Captain Dashboard"></a></figure>
+<h3 id="commissioner-dashboard">Commissioner
+Dashboard</h3>
+<p>The commissioner-only dashboard provides a central view of league
+operations and prioritizes pending approvals. Administrative functions
+are divided into seven tabs so the commissioner can work on a specific
+task without navigating several unrelated pages.</p>
+<figure><a class="figure-link" href="assets/application/commissioner-dashboard.jpg" aria-label="Enlarge Commissioner Dashboard"><img src="assets/application/commissioner-dashboard.jpg" alt="Commissioner Dashboard"></a></figure>
+<h3 id="commissioner-reports">Commissioner:
+Reports</h3>
+<p>The Reports tab provides game-score validation and substitute-demand
+analysis. It helps the commissioner investigate inconsistent recorded
+scores, compare requests across game times, and process expired
+requests. The screenshot below shows a discrepancy deliberately
+introduced during testing; the final reconciliation returned zero score
+discrepancies.</p>
+<figure><a class="figure-link" href="assets/application/commissioner-reports.jpg" aria-label="Enlarge Commissioner Reports"><img src="assets/application/commissioner-reports.jpg" alt="Commissioner Reports"></a></figure>
+<h3 id="business-rule-enforcement">Business Rule
+Enforcement</h3>
+<ul>
+<li>Prevents
+overlapping games on the same rink or involving the same team.</li>
+<li>Enforces
+roster size and position limits, one active team per player per season,
+and valid captain membership.</li>
+<li>Prevents
+ineligible players from claiming substitute assignments, including
+conflicting rostered games and substitute assignments.</li>
+<li>Enforces
+free-agent priority and the 24-hour request cutoff.</li>
+<li>Restricts
+administrative functionality to authorized users through Supabase
+row-level security (RLS) and database functions.</li>
+<li>Validates
+player statistics and identifies score discrepancies.</li>
+</ul>
+      </section>
+      <section class="chapter" id="insights" aria-labelledby="insights-title">
+        <h2 id="insights-title">Insights</h2>
+<h3 id="research-question">Research
+Question</h3>
+<p>What is the relationship between scheduled game start time and
+substitute demand?</p>
+<h3 id="analysis">Analysis</h3>
+<ul>
+<li><p>Connected Google Colab directly to the PostgreSQL database using
+a restricted analytical account.</p></li>
+<li><p>Retrieved 425 completed games across nine seasons.</p></li>
+<li><p>Compared substitute demand across five scheduled game
+times.</p></li>
+<li><p>Fitted an ordinary least-squares regression model using game
+start time as a categorical predictor and 7:00 PM as the reference
+group.</p></li>
+</ul>
+<figure><a class="figure-link" href="assets/analysis/substitute-demand.png" aria-label="Enlarge Substitute demand by scheduled game start time"><img src="assets/analysis/substitute-demand.png" alt="Substitute demand by scheduled game start time"></a></figure>
+<table>
+<thead><tr>
+<th scope="col"><strong>Start time</strong></th>
+<th scope="col"><strong>Average requests</strong></th>
+<th scope="col"><strong>Difference vs. 7 PM</strong></th>
+<th scope="col"><strong>p-value</strong></th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row">10:30 AM</th>
+<td>3.965</td>
+<td>+0.659</td>
+<td>0.022</td>
+</tr>
+<tr>
+<th scope="row">1:00 PM</th>
+<td>3.576</td>
+<td>+0.271</td>
+<td>0.346</td>
+</tr>
+<tr>
+<th scope="row">4:00 PM</th>
+<td>3.341</td>
+<td>+0.035</td>
+<td>0.902</td>
+</tr>
+<tr>
+<th scope="row">7:00 PM</th>
+<td>3.306</td>
+<td>Reference</td>
+<td>—</td>
+</tr>
+<tr>
+<th scope="row">11:00 PM</th>
+<td>4.200</td>
+<td>+0.894</td>
+<td>0.002</td>
+</tr>
+</tbody>
+</table>
+<h3 id="findings">Findings</h3>
+<p>Games at 11:00 PM had the highest average demand (4.20 requests per
+game), while games at 7:00 PM had the lowest (3.31). Late-night games
+averaged about 27% more requests than 7:00 PM games. The 10:30 AM time
+slot also had higher demand than 7:00 PM. The overall model was
+statistically significant (p = 0.00515), but game start time explained
+only 3.5% of variation in substitute demand. This means that game time
+provides some information about demand, but does not accurately predict
+how many substitutes any particular game will need.</p>
+<h3 id="business-recommendations">Business
+Recommendations</h3>
+<ul>
+<li><p>Encourage greater free-agent availability for early morning and
+late-night games.</p></li>
+<li><p>Send earlier attendance reminders for potentially high-demand
+time slots.</p></li>
+<li><p>Consider substitute demand when developing future
+schedules.</p></li>
+<li><p>Collect additional information about player availability to
+improve future predictions.</p></li>
+</ul>
+<h3 id="limitations">Limitations</h3>
+<p>The analysis uses simulated data rather than actual league records.
+The simulation incorporated differences in player availability by game
+time, so this result demonstrates that the analytical workflow can
+recover patterns in the generated data; it does not establish that real
+league players behave this way. Regression assumptions were not formally
+evaluated, and game start time alone has limited predictive power.
+Recommendations should therefore be treated as hypotheses for future
+testing on real league data. A count-based model, such as Poisson
+regression, could be compared with the linear model when more data
+become available.</p>
+      </section>
+      <section class="chapter" id="reflection" aria-labelledby="reflection-title">
+        <h2 id="reflection-title">Reflection</h2>
+<h3 id="what-i-learned">What I
+Learned</h3>
+<p>Throughout this project, I learned how much thought goes into
+designing a database that represents a real-world business. Since I play
+in a recreational hockey league, I was already familiar with how the
+league operates. However, turning those processes into a working
+database was more complicated than I initially expected. I learned the
+importance of planning out relationships between tables and considering
+different scenarios before building the application.</p>
+<p>I also gained a better understanding of database management systems
+and why they are important to businesses. Working with PostgreSQL and
+Supabase taught me that a database is more than just a place to store
+information. It can enforce business rules, prevent errors, manage user
+permissions, and maintain accurate historical records. This project
+helped me understand why having a well-designed database is so important
+to the overall functionality of an application.</p>
+<p>Working with ChatGPT and Codex also helped me understand how to take
+an idea and turn it into a functional application. I learned that using
+AI does not eliminate the need for testing or understanding the code.
+There were several occasions when something appeared to work but caused
+issues in other areas of the application. This project helped me see the
+connection between database management and statistical analysis, and how
+both can be valuable in a business setting.</p>
+<h3 id="challenges-and-solutions">Challenges and Solutions</h3>
+<p>One of the biggest challenges I faced was figuring out how to design
+the database around the way the hockey league actually operates. The
+substitute process was especially challenging because there were several
+rules to consider, including free-agent priority, player eligibility,
+and scheduling conflicts. After receiving feedback from my professor, I
+made several changes to my original design that helped simplify the
+process and better represent how the league works.</p>
+<p>I also ran into a number of issues while building and testing the
+application. Some of these involved accessing information from previous
+seasons, entering game dates, and making sure users could only perform
+actions they were authorized to do. I worked through these problems with
+the help of ChatGPT and Codex, testing the application after each
+change. Connecting the database to Google Colab was another challenge,
+particularly when it came to giving the notebook access to the necessary
+data without compromising database security.</p>
+<h3 id="future-improvements">Future
+Improvements</h3>
+<p>If I were to continue developing this project, I would like to make
+more of the league's operations automatic. This could include generating
+season schedules, sending attendance reminders, notifying players when
+substitute opportunities become available, and automatically processing
+expired requests. I would also improve how roster changes are tracked
+throughout a season.</p>
+<p>Another improvement would be to collect actual data from a
+recreational hockey league rather than relying on simulated data. This
+would allow me to see whether the patterns I found in my analysis exist
+in real life. With enough historical data, I could also develop a more
+accurate model for predicting substitute demand, helping the
+commissioner prepare for games where finding enough players may be
+difficult.</p>
+      </section>
+      </article>
+    </div>
+  </main>
+  <dialog id="image-viewer" aria-labelledby="image-title">
+    <div class="viewer-bar">
+      <p id="image-title"></p>
+      <div class="viewer-actions">
+        <a id="open-original" target="_blank" rel="noopener">Open full-size image</a>
+        <form method="dialog"><button class="button" type="submit">Close</button></form>
+      </div>
+    </div>
+    <img id="preview-image" alt="">
+  </dialog>
+</body>
+</html>
